@@ -197,14 +197,6 @@ details.panel[open] summary::after{content:"－"}
 .cap.nocap .t{display:none}
 .cyclist .cr .due{display:block;font-size:12px;margin-top:2px;color:var(--ink2)}.cyclist .cr .due b{color:var(--ink)}.cyclist .cr .due.soon b{color:var(--bad)}.cyclist .cr .due.free{color:var(--ok)}
 .topr{position:relative}
-.palpop{position:absolute;right:0;top:calc(100% + 8px);z-index:60;width:248px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 34px rgba(0,0,0,.18);padding:10px;display:flex;flex-direction:column;gap:4px}
-.palpop .pt{font-size:12px;color:var(--muted);padding:2px 6px 4px}
-.palpop .po{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;border-radius:10px;padding:8px;cursor:pointer;text-align:left;font-size:14px;color:var(--ink)}
-.palpop .po:hover,.palpop .po:focus-visible{background:var(--surface2)}
-.palpop .po[aria-checked="true"]{background:var(--chip);font-weight:700}.palpop .po[aria-checked="true"]::after{content:"✓";margin-left:auto;color:var(--focus)}
-.palpop .sw{width:26px;height:26px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 2px rgba(255,255,255,.55),0 0 0 1px var(--line)}
-.palpop .md{display:flex;gap:4px;padding:6px 4px 2px;border-top:1px solid var(--line);margin-top:4px;align-items:center;font-size:12px;color:var(--muted)}
-.palpop .md button{flex:1;border:1px solid var(--line);background:var(--surface2);color:var(--ink2);border-radius:8px;padding:5px 0;font-size:12px;cursor:pointer}.palpop .md button[aria-pressed="true"]{background:var(--navy);color:var(--on-navy);border-color:var(--navy)}
 .cychint{margin-top:6px;font-size:12.5px;line-height:1.5;padding:8px 10px;border-radius:8px;background:var(--surface2);color:var(--ink2);border-left:3px solid var(--line)}
 .cychint.bad{border-left-color:var(--bad);background:color-mix(in srgb,var(--bad) 8%,var(--surface))}.cychint.bad b{color:var(--bad)}
 .cychint.good{border-left-color:var(--ok);background:color-mix(in srgb,var(--ok) 8%,var(--surface))}.cychint.good b{color:var(--ok)}
@@ -2124,37 +2116,13 @@ html.nfbadge #entry .actions,html.nfbadge #incEntry .incbtn{bottom:calc(70px + v
     const row=mk("div","exrow"); row.append(sv,lk); add(row);
   }
 
-  (function(){ // 配色＋深淺：右上角 🎨 打開選單，點一下馬上換（跟電腦版 LifeLedger 同一組配色），記在這台裝置
-    const H=document.documentElement, L=window.LLPalette, btn=$("themeApp"), modes=["auto","light","dark"], lab={auto:"自動",light:"淺色",dark:"深色"};
-    const meta=()=>{ const mt=document.querySelector('meta[name="theme-color"]'); if(!mt) return;
-      if(L&&L.current){ mt.setAttribute("content",L.navy()); return; }
-      const m=btn.dataset.mode||"auto", dark=m==="dark"||(m==="auto"&&matchMedia("(prefers-color-scheme: dark)").matches); mt.setAttribute("content",dark?"#0B121C":"#0E2035"); };
-    const ap=m=>{ if(m==="auto") H.removeAttribute("data-theme"); else H.setAttribute("data-theme",m); btn.dataset.mode=m; meta(); };
-    const saved=()=>{ let m="auto"; try{ m=localStorage.getItem("ll-theme")||"auto"; }catch(e){} return modes.includes(m)?m:"auto"; };
-    if(L&&L.current) meta(); else ap(saved());
-    const pop=document.createElement("div"); pop.className="palpop"; pop.hidden=true; pop.setAttribute("role","menu"); pop.setAttribute("aria-label","配色");
-    btn.insertAdjacentElement("afterend",pop);
-    function render(){
-      pop.textContent=""; const t=document.createElement("div"); t.className="pt"; t.textContent="配色（月報、生活帳本也會一起換）"; pop.appendChild(t);
-      Object.keys(L?L.list:{"":1}).forEach(k=>{ const o=document.createElement("button"); o.type="button"; o.className="po"; o.setAttribute("role","menuitemradio");
-        o.setAttribute("aria-checked",String(((L&&L.current)||"")===k)); const sw=document.createElement("span"); sw.className="sw"; const c=L?L.swatch(k):["#0E2035","#17304D"];
-        sw.style.background="linear-gradient(135deg,"+c[0]+" 0 50%,"+c[1]+" 50% 100%)"; const n=document.createElement("span"); n.textContent=L?L.list[k]:"原本";
-        o.append(sw,n); o.addEventListener("click",()=>choose(k)); pop.appendChild(o); });
-      if(!(L&&L.current)){ const md=document.createElement("div"); md.className="md"; md.append(document.createTextNode("深淺"));
-        modes.forEach(m=>{ const x=document.createElement("button"); x.type="button"; x.textContent=lab[m]; x.setAttribute("aria-pressed",String((btn.dataset.mode||"auto")===m));
-          x.addEventListener("click",()=>{ ap(m); try{ localStorage.setItem("ll-theme",m); }catch(e){} render(); }); md.appendChild(x); });
-        pop.appendChild(md); }
-    }
-    function choose(k){
-      if(L) L.apply(k); if(!k) ap(saved()); else meta();
-      try{ const u=new URL(location.href); if(u.searchParams.has("theme")){ u.searchParams.delete("theme"); history.replaceState(null,"",u.toString()); } }catch(e){}
-      const ps=$("palSel"); if(ps) ps.value=k; render(); toast("配色："+(L?L.list[k]:"原本"));
-    }
-    window.llChoosePalette=choose;
-    const close=()=>{ pop.hidden=true; btn.setAttribute("aria-expanded","false"); };
-    btn.addEventListener("click",e=>{ e.stopPropagation(); if(pop.hidden){ render(); pop.hidden=false; btn.setAttribute("aria-expanded","true"); } else close(); });
-    document.addEventListener("click",e=>{ if(!pop.hidden && !pop.contains(e.target)) close(); });
-    document.addEventListener("keydown",e=>{ if(e.key==="Escape" && !pop.hidden){ close(); btn.focus(); } });
+  (function(){ // 配色：右上角 🎨 打開共用的配色選單（跟電腦版 LifeLedger、月報、生活帳本同一個），記在這台裝置
+    const L=window.LLPalette, btn=$("themeApp"); if(!L||!btn) return;
+    L.bind(btn);
+    window.llChoosePalette=k=>L.apply(k,"user");
+    const clean=()=>{ try{ const u=new URL(location.href); if(u.searchParams.has("theme")){ u.searchParams.delete("theme"); history.replaceState(null,"",u.toString()); } }catch(e){} };
+    clean();   // 網址帶來的 ?theme 已經記住了，拿掉（之後重新整理才不會蓋掉自己選的）
+    L.on(m=>{ const ps=$("palSel"); if(ps) ps.value=m; clean(); });
   })();
   $("shareApp").addEventListener("click",async()=>{
     // 只分享 App 網址：朋友打開後自己註冊帳號，資料各自分開，不會看到你的記帳
@@ -2253,15 +2221,15 @@ html.nfbadge #entry .actions,html.nfbadge #incEntry .incbtn{bottom:calc(70px + v
   let recChecked=false;
   async function recRemind(){ if(recChecked) return; recChecked=true; try{ const a=await acctApi("account","GET"); $("recRemind").hidden=!(a.ok && !a.j.hasRecovery); }catch(e){} }
   try{ // 配色
-    const ps=$("palSel"), L=window.LLPalette; if(L){ Object.keys(L.list).forEach(k=>{ const o=document.createElement("option"); o.value=k; o.textContent=L.list[k]; ps.append(o); });
-      ps.value=L.current||""; ps.addEventListener("change",()=>{ if(window.llChoosePalette) llChoosePalette(ps.value); }); }
+    const ps=$("palSel"), L=window.LLPalette; if(L){ const N=L.names(); L.order.forEach(k=>{ const o=document.createElement("option"); o.value=k; o.textContent=N[k]; ps.append(o); });
+      ps.value=L.mode; ps.addEventListener("change",()=>L.apply(ps.value,"user")); }
   }catch(e){}
   try{ // 手機 App（PWA）：註冊 service worker、Android 的安裝按鈕、已經是 App 模式就不再教
     if("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js").catch(()=>{});
     const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
     if(standalone){ $("pwaHow").hidden=true; $("pwaDone").hidden=false; }
     else if(window.QR && matchMedia("(pointer: fine)").matches && innerWidth>=700){   // 在電腦上：給手機掃的 QR code
-      const L=window.LLPalette, u=location.origin+location.pathname+(L&&L.current?"?theme="+L.current:"");
+      const L=window.LLPalette, u=location.origin+location.pathname+(L&&L.mode&&L.mode!=="auto"?"?theme="+L.mode:"");
       try{ $("pwaQrImg").innerHTML=QR.svg(u,{px:4}); $("pwaQr").hidden=false; }catch(e){}
     }
     let ev=null; addEventListener("beforeinstallprompt",e=>{ e.preventDefault(); ev=e; $("pwaInstallRow").hidden=false; });
