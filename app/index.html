@@ -384,6 +384,7 @@ body.nosel{user-select:none;-webkit-user-select:none}
 .remind .btn{flex:none;padding:6px 12px}
 #rfNow{grid-column:1/-1}#instLine{flex-wrap:wrap}#instBox input{height:auto}.rlinks{display:grid;grid-template-columns:1fr 1fr;gap:10px;order:-1}.rl{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);text-decoration:none;color:var(--ink)}.rl span{font-size:12px;color:var(--muted)}
 .deptop{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:6px 0}.deptop label{display:flex;gap:6px;align-items:center;font-size:13px}
+.depwhich{margin:2px 0 8px;font-size:13.5px;font-weight:700;color:var(--accent)}
 .deplist{display:flex;flex-direction:column;gap:6px}.deprow{display:grid;grid-template-columns:7em 1fr;gap:8px;align-items:center;font-size:13.5px}.deprow small{grid-column:2;color:var(--muted);font-size:11.5px;margin-top:-4px}
 .depbanks summary{cursor:pointer;font-size:13px;color:var(--ink2);margin:6px 0}
 .cardbar2{display:flex;justify-content:flex-end;margin:-4px 0 6px}
@@ -724,8 +725,9 @@ html.nfbadge #entry .actions,html.nfbadge #incEntry .incbtn{bottom:calc(70px + v
       </details>
     </div>
     <div class="field" id="depBox">
-      <span class="flabel">存款回填（沒有電子對帳單的銀行：每月 1–5 號填上個月底餘額）</span>
+      <span class="flabel">存款回填（沒有電子對帳單的銀行：填某個月「月底」的餘額）</span>
       <div class="deptop"><label>月份 <input type="month" id="depMonth" class="inp"></label><span class="hint" id="depLast"></span></div>
+      <p class="depwhich" id="depWhich"></p>
       <div id="depList" class="deplist"></div>
       <div class="deptop"><button class="btn" type="button" id="depSave">儲存存款餘額</button></div>
       <details class="depbanks"><summary>要回填的銀行</summary><input id="depBanks" class="inp" aria-label="要回填的銀行，用逗號分隔"><p class="hint">用逗號分隔，例如：中信,玉山,LINE Bank,國泰。改完按上面「儲存存款餘額」。</p></details>
@@ -2196,10 +2198,15 @@ html.nfbadge #entry .actions,html.nfbadge #incEntry .incbtn{bottom:calc(70px + v
   const DEPB0=["中信","玉山","LINE Bank","國泰"];
   const depBanks=()=>(D.depBanks&&D.depBanks.length?D.depBanks:DEPB0);
   const prevM=()=>shiftM(TODAY.slice(0,7),-1);
+  // 預設月份：25 號以後多半是在填「這個月底」的餘額，之前是補「上個月底」
+  const depDefM=()=>Number(TODAY.slice(8,10))>=25?TODAY.slice(0,7):prevM();
+  const depLbl=m=>m.slice(0,4)+" 年 "+Number(m.slice(5))+" 月底";
   function depOf(b,m){ return (D.deposits||[]).find(x=>x.bank===b&&x.month===m); }
   function renderDep(){
-    if(!$("depMonth").value) $("depMonth").value=prevM();
+    if(!$("depMonth").value) $("depMonth").value=depDefM();
     const m=$("depMonth").value; $("depBanks").value=depBanks().join(",");
+    const okm=/^\d{4}-\d{2}$/.test(m); $("depWhich").textContent=okm?"下面填的是 "+depLbl(m)+"的餘額":"";
+    $("depSave").textContent=okm?"儲存 "+Number(m.slice(5))+" 月底存款餘額":"儲存存款餘額";
     $("depList").innerHTML="";
     depBanks().forEach(b=>{ const x=depOf(b,m), last=(D.deposits||[]).filter(y=>y.bank===b&&y.month<m).sort((p,q)=>q.month.localeCompare(p.month))[0];
       const r=document.createElement("label"); r.className="deprow"; const t=document.createElement("span"); t.textContent=b;
@@ -2214,7 +2221,7 @@ html.nfbadge #entry .actions,html.nfbadge #incEntry .incbtn{bottom:calc(70px + v
     $("depRemind").hidden=!show; if(show) $("depRemindT").textContent="記得回填 "+Number(m.slice(5))+" 月底存款："+miss.join("、");
   }
   $("dueGo").addEventListener("click",()=>{ goPage("cards"); const c=$("cycList"); if(c) c.scrollIntoView({block:"start"}); });
-  $("depGo").addEventListener("click",()=>{ goPage("set"); $("depMonth").value=prevM(); renderDep(); $("depBox").scrollIntoView({block:"start"}); const f=$("depList").querySelector("input[value='']")||$("depList").querySelector("input"); if(f) f.focus(); });
+  $("depGo").addEventListener("click",()=>{ goPage("set"); $("depMonth").value=depDefM(); renderDep(); $("depBox").scrollIntoView({block:"start"}); const f=$("depList").querySelector("input[value='']")||$("depList").querySelector("input"); if(f) f.focus(); });
   $("depMonth").addEventListener("change",renderDep);
   /* ====== 帳號安全：救援碼、改密碼 ====== */
   async function acctApi(action,method,body){ const r=await af("/api/ledger?action="+action,{method,cache:"no-store",headers:{"content-type":"application/json"},body:body?JSON.stringify(body):undefined}); let j={}; try{j=await r.json()}catch(e){} return {ok:r.ok,status:r.status,j}; }
@@ -2371,8 +2378,11 @@ html.nfbadge #entry .actions,html.nfbadge #incEntry .incbtn{bottom:calc(70px + v
     const banks=$("depBanks").value.split(/[,，、]/).map(x=>x.trim()).filter(Boolean);
     const vals=[...$("depList").querySelectorAll("input")].map(i=>({bank:i.dataset.bank,v:evalAmount(i.value)})).filter(x=>i_ok(x.v));
     function i_ok(v){ return Number.isFinite(v); }
+    // 這個月份已經存過、而且數字不一樣 → 先問，避免把別的月份的數字蓋掉
+    const chg=vals.map(v=>({v,x:depOf(v.bank,m)})).filter(o=>o.x&&Math.round(o.v.v)!==Math.round(o.x.balance));
+    if(chg.length&&!confirm(depLbl(m)+"已經存過，會改成新的數字：\n"+chg.map(o=>o.v.bank+"："+fmt(o.x.balance)+" → "+fmt(Math.round(o.v.v))).join("\n")+"\n\n確定要改嗎？")) return;
     act(d=>{ d.depBanks=banks.length?banks:DEPB0; d.deposits=(d.deposits||[]).filter(x=>!(x.month===m&&vals.some(v=>v.bank===x.bank)));
-      vals.forEach(v=>d.deposits.push({bank:v.bank,month:m,balance:Math.round(v.v),t:new Date().toISOString()})); }, "存款餘額已存（"+vals.length+" 家）").then(ok=>{ if(ok){ renderDep(); depRemind(); } });
+      vals.forEach(v=>d.deposits.push({bank:v.bank,month:m,balance:Math.round(v.v),t:new Date().toISOString()})); }, depLbl(m)+"存款餘額已存（"+vals.length+" 家）").then(ok=>{ if(ok){ renderDep(); depRemind(); } });
   });
   $("cardsCnt").textContent="";
   try{ goPage(localStorage.getItem("cf-page")||"rec"); }catch(e){ goPage("rec"); }
