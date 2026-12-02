@@ -2207,7 +2207,8 @@ html.nfbadge #entry .actions,html.nfbadge #incEntry .incbtn{bottom:calc(70px + v
   })();
   $("shareApp").addEventListener("click",async()=>{
     // 只分享 App 網址：朋友打開後自己註冊帳號，資料各自分開，不會看到你的記帳
-    const url=location.origin+"/?join=1", data={title:"LifeLedger 隨手記", text:"我在用的免費記帳 App：信用卡、現金、收入都能記。打開後按「建立帳號」用你自己的帳號，資料各自分開（邀請碼再跟我拿）。", url};
+    // 網址要保留目前網頁所在的資料夾：GitHub 版在 /lifeledger/app/ 底下，只取網域會連到 404
+    const url=new URL("./?join=1", location.href).href, data={title:"LifeLedger 隨手記", text:"我在用的免費記帳 App：信用卡、現金、收入都能記。打開後按「建立帳號」用你自己的帳號，資料各自分開（邀請碼再跟我拿）。", url};
     try{ if(navigator.share){ await navigator.share(data); return; } }catch(e){ if(e&&e.name==="AbortError") return; }
     try{ await navigator.clipboard.writeText(data.text+" "+url); toast("已複製分享連結（只有網址，不含你的資料）"); }
     catch(e){ prompt("複製這個連結分享給朋友：", url); }
