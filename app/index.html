@@ -214,22 +214,29 @@ a.lnk{color:var(--focus)}
 .mon span{font-size:13px;white-space:nowrap;min-width:88px}
 .topr{gap:4px}.sharebtn{width:34px;height:34px}.mon button{width:30px;height:32px}
 @media (max-width:400px){.mon{gap:2px}.mon span{font-size:12px;min-width:0}.mon button{width:26px;padding:0!important}.sharebtn{width:32px;height:32px}.brand small{font-size:8.5px;letter-spacing:.06em}.brand b{font-size:19px}}
+/* 分頁列依按鈕數平均分；月份列在窄螢幕縮短（2026-12） */
+#main .vtabs{grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}   /* 舊規則固定 6 欄（!important），這裡用較高優先順序蓋掉 */
+#main .vtabs button{overflow:hidden;text-overflow:ellipsis}
+.top .brand{min-width:0}
+.mon span{min-width:0;padding:0 2px}
 /* 日期旁的「今天」、結帳參考（2026-12 改版） */
 .datebox{display:flex;gap:6px;align-items:center}.datebox .inp{flex:1;min-width:0}
 .today{flex:none;border:1px solid var(--line);background:var(--surface);color:var(--ink2);border-radius:8px;padding:8px 12px;font-size:13px;cursor:pointer;white-space:nowrap}
 .today.on{background:var(--ink);color:var(--surface);border-color:var(--ink);font-weight:700}
 .dnote{font-size:12px;color:var(--bad);margin-top:4px}
-.cref{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:12px}
-.cref .rh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-weight:700;margin-bottom:4px}.cref .rh small{font-weight:400;color:var(--muted);font-size:11.5px}
-.cref .rr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;padding:7px 0;border-top:1px dashed var(--line)}
+.cref{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px 6px;font-size:13px}
+.cref .rh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-weight:700;font-size:12.5px;color:var(--ink2);letter-spacing:.04em;margin-bottom:2px}.cref .rh small{font-weight:400;color:var(--muted);font-size:11px;letter-spacing:0}
+.cref .rr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 10px;padding:6px 0;border-top:1px solid var(--line)}
 .cref .rh+.rr,.cref details>.rr:first-of-type{border-top:0}
-.cref .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cref .when{font-size:12px;text-align:right;color:var(--ink2);white-space:nowrap}.cref .when.bad{color:var(--bad);font-weight:700}.cref .when.good{color:var(--ok)}
-.cref .bar2{grid-column:1/-1;height:6px;border-radius:3px;background:var(--surface2);overflow:hidden}.cref .bar2 i{display:block;height:100%;background:var(--ink2)}
-.cref .bar2 i.warn{background:var(--gold)}.cref .bar2 i.bad{background:var(--bad)}
-.cref .amt2{grid-column:1/-1;font-size:12px;color:var(--ink2);font-variant-numeric:tabular-nums}
-.cref details{border-top:1px dashed var(--line);margin-top:2px}.cref summary{cursor:pointer;color:var(--muted);font-size:12.5px;padding:7px 0 2px}
-.cref .none{color:var(--muted);font-size:12.5px;padding:4px 0}
+.cref .nm{display:flex;align-items:center;gap:8px;min-width:0}.cref .nm .bb{flex:none}
+.cref .sp{color:var(--ink2);font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cref .when{font-size:12.5px;font-weight:600;color:var(--ink2);white-space:nowrap}
+.cref .rr.bad .when{color:var(--bad);font-weight:700}.cref .rr.good .when{color:var(--ok)}
+.cref .tl{grid-column:1/-1;height:4px;border-radius:2px;background:var(--surface2);overflow:hidden}.cref .tl i{display:block;height:100%;border-radius:2px;background:color-mix(in srgb,var(--ink2) 45%,transparent)}
+.cref .rr.bad .tl i{background:var(--bad)}.cref .rr.good .tl i{background:var(--ok)}
+.cref .capw{grid-column:1/-1;font-size:12px;font-weight:600}.cref .capw.warn{color:var(--warn)}.cref .capw.bad{color:var(--bad)}
+.cref details{border-top:1px solid var(--line)}.cref summary{cursor:pointer;color:var(--muted);font-size:12.5px;padding:8px 0 4px;list-style-position:inside}
+.cref .none{color:var(--muted);font-size:12.5px;padding:6px 0 4px}
 </style>
 <script src="palette.js"></script>
 <script src="qr.js"></script>
@@ -960,7 +967,7 @@ html.nfbadge #entry .actions,html.nfbadge #incEntry .incbtn{bottom:calc(70px + v
   function renderSummary(){
     const its=monthItems(), spent=its.reduce((a,x)=>a+x.amount,0), dim=daysIn(M);
     const isCur=M===TODAY.slice(0,7), isPast=M<TODAY.slice(0,7), dayNow=isCur?+TODAY.slice(8):(isPast?dim:0);
-    $("monLabel").textContent=monLabel(M);
+    $("monLabel").textContent=M.slice(0,4)===TODAY.slice(0,4)?Number(M.slice(5))+" 月":M.slice(0,4)+"/"+Number(M.slice(5)); $("monLabel").title=monLabel(M);
     $("spentLab").textContent=isCur?"本月已刷":monLabel(M)+" 共刷";
     $("spent").textContent=fmt(spent); $("cnt").textContent=its.length+" 筆";
     const usesC=D.cards.filter(c=>c.cap).map(capUse);
@@ -1049,43 +1056,43 @@ html.nfbadge #entry .actions,html.nfbadge #incEntry .incbtn{bottom:calc(70px + v
       $(n).hidden=!off; $(n).textContent=off?"選的是 "+f(v)+"，不是今天（"+f(t)+"）；按「今天」可以一鍵改回":"";
       $(b).classList.toggle("on",off); });
   }
-  /* ---- 結帳參考（最上面）：快結帳（7 天內）或回饋上限用到 80% 以上的卡先列出來，其他收在「其他 N 張」 ---- */
+  /* ---- 結帳參考（記帳頁最上面）：同一家銀行同一天結帳，所以依銀行列一行；5 天內要結帳、或有卡用到上限 80% 的銀行先列，其他收起來 ---- */
   function renderCycRef(){
     const box=$("cycRef"); if(!box) return; box.textContent="";
-    const t=nowDay(), M0=M; let rows=[];
+    const t=nowDay(), M0=M, G=new Map();
     M=t.slice(0,7);   // capUse／periodFor 跟著畫面上的月份算；這裡固定看「現在」這期
     try{
-      rows=D.cards.filter(k=>!k.parentId && !(k.exp && expState(k.exp)==="gone")).map(k=>{
-        const fam=[k].concat(D.cards.filter(c=>c.parentId===k.id)), ids=fam.map(c=>c.id), names=fam.map(c=>c.name);
-        const cy=cycOf(k), x=cy?cycNext(cy.day):null;
-        let spent=null;
-        if(x){ const l=x.last, from=new Date(l.getFullYear(),l.getMonth(),l.getDate()+1), fs=from.getFullYear()+"-"+pad(from.getMonth()+1)+"-"+pad(from.getDate());
-          spent=D.records.filter(r=>(ids.includes(r.cardId) || (!r.cardId && names.includes(r.cardName))) && r.date>=fs && r.date<=t).reduce((a,r)=>a+r.amount,0); }
-        const cap=fam.filter(c=>c.cap).map(c=>Object.assign({c},capUse(c))).sort((a,b)=>b.pct-a.pct)[0]||null;
-        return {k,cy,x,spent,cap};
-      }).filter(o=>o.x||o.cap);
+      D.cards.filter(k=>!k.parentId && !(k.exp && expState(k.exp)==="gone")).forEach(k=>{
+        const cy=cycOf(k), caps=[k].concat(D.cards.filter(c=>c.parentId===k.id)).filter(c=>c.cap).map(c=>Object.assign({c},capUse(c)));
+        if(!cy && !caps.length) return;
+        const key=bankKey(k.bank)+"|"+(cy?cy.day:"");
+        const g=G.get(key)||{bank:rootOf(k).bank,cy,x:cy?cycNext(cy.day):null,cards:[],caps:[]}; g.cards.push(k); g.caps.push(...caps); G.set(key,g); });
+      G.forEach(g=>{ g.caps.sort((a,b)=>b.pct-a.pct); g.top=g.caps[0]||null;
+        if(g.x){ const l=g.x.last, from=new Date(l.getFullYear(),l.getMonth(),l.getDate()+1), fs=from.getFullYear()+"-"+pad(from.getMonth()+1)+"-"+pad(from.getDate());
+          const fam=D.cards.filter(c=>g.cards.some(k=>k.id===c.id||c.parentId===k.id)), ids=fam.map(c=>c.id), names=fam.map(c=>c.name);
+          g.spent=D.records.filter(r=>(ids.includes(r.cardId) || (!r.cardId && names.includes(r.cardName))) && r.date>=fs && r.date<=t).reduce((a,r)=>a+r.amount,0);
+          g.len=Math.max(1,Math.round((g.x.d-g.x.last)/864e5)); } });
     } finally { M=M0; }
-    if(!rows.length){ box.hidden=true; return; } box.hidden=false;
-    rows.sort((a,b)=>(a.x?a.x.n:99)-(b.x?b.x.n:99) || (b.cap?b.cap.pct:0)-(a.cap?a.cap.pct:0));
-    const hot=o=>(o.x && o.x.n<=7) || (o.cap && o.cap.pct>=0.8);
-    const hd=document.createElement("div"); hd.className="rh"; hd.innerHTML="<span>📌 結帳參考</span><small>這期＝上次結帳隔天到今天</small>"; box.appendChild(hd);
-    const row=o=>{
-      const r=document.createElement("div"); r.className="rr";
-      const nm=document.createElement("span"); nm.className="nm"; nm.textContent=dispName(o.k);
-      const w=document.createElement("span"); w.className="when"+(o.x&&o.x.k?" "+o.x.k:"");
-      w.textContent=!o.x?"結帳日未知":o.x.k==="bad"?"⚠ "+(o.x.n===0?"今天結帳":o.x.n+" 天後結帳 "+md(o.x.d)):o.x.k==="good"?"✓ "+md(o.x.last)+" 剛結帳":"還有 "+o.x.n+" 天・"+md(o.x.d);
+    const rows=[...G.values()]; if(!rows.length){ box.hidden=true; return; } box.hidden=false;
+    rows.sort((a,b)=>(a.x?a.x.n:99)-(b.x?b.x.n:99) || (b.top?b.top.pct:0)-(a.top?a.top.pct:0));
+    const hot=g=>(g.x && g.x.n<=5) || (g.top && g.top.pct>=0.8);
+    const hd=document.createElement("div"); hd.className="rh"; hd.innerHTML="<span>結帳參考</span><small>同一家銀行同一天結帳</small>"; box.appendChild(hd);
+    const row=g=>{
+      const r=document.createElement("div"); r.className="rr"+(g.x&&g.x.k?" "+g.x.k:"");
+      const nm=document.createElement("span"); nm.className="nm"; nm.appendChild(badge(g.bank));
+      const sp=document.createElement("span"); sp.className="sp"; sp.textContent=g.spent!=null?"這期 "+fmt(g.spent):""; nm.appendChild(sp);
+      const w=document.createElement("span"); w.className="when";
+      w.textContent=!g.x?"結帳日未知":g.x.n===0?"今天結帳":g.x.k==="good"?md(g.x.last)+" 剛結帳":g.x.n+" 天後結帳";
       r.append(nm,w);
-      if(o.cap){ const b=document.createElement("div"); b.className="bar2"; const i=document.createElement("i"); i.className=lvl(o.cap.pct); i.style.width=Math.min(100,Math.round(o.cap.pct*100))+"%"; b.appendChild(i); r.appendChild(b); }
-      const a=[], same=o.cap && o.cap.c===o.k && o.spent!=null && o.cap.used===o.spent;   // 上限也按帳單週期算、金額一樣：合成一句
-      if(o.spent!=null) a.push("這期已刷 "+fmt(o.spent)+(same?"／上限 "+fmt(o.cap.c.cap)+(o.cap.left>=0?"・還可刷 "+fmt(o.cap.left):"・已超過 "+fmt(-o.cap.left)):""));
-      if(o.cap && !same) a.push((o.cap.c!==o.k?dispName(o.cap.c)+" ":"")+"上限 "+fmt(o.cap.used)+"／"+fmt(o.cap.c.cap)+(o.cap.left>=0?"・還可刷 "+fmt(o.cap.left):"・已超過 "+fmt(-o.cap.left))+(o.cap.p.label.startsWith("自然月")?"（"+o.cap.p.label+"）":""));
-      if(o.x && o.x.k==="good") a.push("現在刷 "+md(o.x.d)+" 才結帳");
-      const s=document.createElement("span"); s.className="amt2"; s.textContent=a.join("・"); r.appendChild(s);
+      if(g.x){ const b=document.createElement("div"); b.className="tl"; b.title="這期過了 "+Math.min(100,Math.round((1-g.x.n/g.len)*100))+"%（"+md(g.x.last)+" 結帳 → "+md(g.x.d)+"）";
+        const i=document.createElement("i"); i.style.width=Math.min(100,Math.max(3,Math.round((1-g.x.n/g.len)*100)))+"%"; b.appendChild(i); r.appendChild(b); }
+      if(g.top && g.top.pct>=0.8){ const c=document.createElement("span"); c.className="capw "+lvl(g.top.pct);
+        c.textContent=dispName(g.top.c)+(g.top.left>=0?" 上限剩 "+fmt(g.top.left):" 已超過上限 "+fmt(-g.top.left)); r.appendChild(c); }
       return r; };
-    const H=rows.filter(hot), R=rows.filter(o=>!hot(o));
-    if(H.length) H.forEach(o=>box.appendChild(row(o)));
-    else { const n=document.createElement("div"); n.className="none"; n.textContent="7 天內沒有卡要結帳，也沒有卡快到上限。"; box.appendChild(n); }
-    if(R.length){ const d=document.createElement("details"), sm=document.createElement("summary"); sm.textContent="其他 "+R.length+" 張卡"; d.appendChild(sm); R.forEach(o=>d.appendChild(row(o))); box.appendChild(d); }
+    const H=rows.filter(hot), R=rows.filter(g=>!hot(g));
+    if(H.length) H.forEach(g=>box.appendChild(row(g)));
+    else { const n=document.createElement("div"); n.className="none"; n.textContent="5 天內沒有銀行要結帳，也沒有卡快到上限。"; box.appendChild(n); }
+    if(R.length){ const d=document.createElement("details"), sm=document.createElement("summary"); sm.textContent="其他 "+R.length+" 家銀行"; d.appendChild(sm); R.forEach(g=>d.appendChild(row(g))); box.appendChild(d); }
   }
   /* ---- 新卡提醒：電腦讀到的帳單上有、隨手記「我的卡片」還沒有的卡（Excel 生活總帳裡有的卡）→ 提醒一鍵加入 ---- */
   function newCardRemind(L){
@@ -2235,7 +2242,7 @@ html.nfbadge #entry .actions,html.nfbadge #incEntry .incbtn{bottom:calc(70px + v
   (function buildPages(){
     const main=$("main"), anchor=$("bnav"), vt=document.querySelector(".vtabs");
     ["rec","list","ana","cards","set"].forEach(k=>{ const d=document.createElement("div"); d.className="page"; d.id="pg-"+k; d.hidden=true; main.insertBefore(d,anchor); PG[k]=d; });
-    PG.rec.append($("recRemind"),$("depRemind"),$("slip"),$("entry"),$("incEntry"));
+    PG.rec.append($("recRemind"),$("depRemind"),$("cycRef"),$("slip"),$("entry"),$("incEntry"));
     const lk=document.createElement("div"); lk.className="rlinks"; lk.innerHTML='<a class="rl" href="view.html?p=report"><b>📅 月報</b><span>每月刷卡、回饋、收支</span></a><a class="rl" href="view.html?p=book"><b>📒 生活帳本</b><span>全部期間、勾代墊、查帳</span></a><a class="rl" href="#" id="rfNow"><b>⟳ 請電腦立即更新</b><span>不用等排程，10～15 分鐘內月報、帳本就是最新的</span></a>';
     PG.ana.appendChild(lk);
     lk.querySelector("#rfNow").addEventListener("click",async e=>{ e.preventDefault();
