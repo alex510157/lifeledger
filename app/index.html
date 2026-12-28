@@ -505,6 +505,7 @@ html.nfbadge #entry .actions,html.nfbadge #incEntry .incbtn{bottom:calc(70px + v
       <div>
         <div class="lab" id="spentLab">本月已刷</div>
         <div class="big"><em>NT$</em><span id="spent">0</span></div>
+        <div class="hint" id="ownLine" hidden></div>
       </div>
       <span class="pill" id="statusPill">—</span>
     </div>
@@ -979,7 +980,10 @@ html.nfbadge #entry .actions,html.nfbadge #incEntry .incbtn{bottom:calc(70px + v
   const PM_DEF=[{id:"lp",n:"LINE Points",k:"pt"},{id:"cb",n:"國泰小樹點",k:"pt"},{id:"ts",n:"台新 Point",k:"pt"},{id:"op",n:"OPENPOINT",k:"pt"},{id:"jko",n:"街口幣",k:"pt"},{id:"shp",n:"蝦幣",k:"pt"},{id:"g711",n:"7-11 禮券",k:"gv"},{id:"pxg",n:"全聯禮券",k:"gv"},{id:"ezc",n:"悠遊卡",k:"ez"}];
   const PM_OTHER={id:"oth",n:"其他",k:"pt"};   // 清單裡沒有的點數／禮券：選「其他」自己填名稱，記在 pay 的 n
   const PM_KIND={pt:"點數",gv:"禮券",ez:"儲值卡"}, PM_COL={pt:"#17784B",gv:"#B8860B",ez:"#2A7FC1"};
-  const pmList = () => (D && D.payMethods && D.payMethods.length) ? D.payMethods : PM_DEF;
+  // 自訂過清單的人，清單是當時存下來的：後來才內建的補進去；自己刪過的（payDel）、已經有同名的不補
+  const PM_NEW=["jko","shp","pxg"];
+  const pmList = () => { const L=(D && D.payMethods && D.payMethods.length) ? D.payMethods : null; if(!L) return PM_DEF;
+    const del=D.payDel||[]; return L.concat(PM_DEF.filter(x=>PM_NEW.includes(x.id) && !del.includes(x.id) && !L.some(y=>y.id===x.id || y.n===x.n))); };
   const pmOf = id => pmList().find(x=>x.id===id) || PM_DEF.find(x=>x.id===id) || (id==="oth" ? PM_OTHER : {id, n:id, k:"pt"});
   const payName = p => p.n || pmOf(p.m).n;
   const payOf = r => (r && Array.isArray(r.pay)) ? r.pay.filter(p=>p && p.a>0) : [];
@@ -1028,11 +1032,11 @@ html.nfbadge #entry .actions,html.nfbadge #incEntry .incbtn{bottom:calc(70px + v
 
   /* ====== 畫面 ====== */
   function renderSummary(){
-    const its=monthItems(), spent=its.reduce((a,x)=>a+x.amount,0), dim=daysIn(M);
+    const its=monthItems(), spent=its.reduce((a,x)=>a+x.amount,0), mine=its.reduce((a,x)=>a+ownAmt(x),0), dim=daysIn(M);   // spent＝刷出去的全額；mine＝扣掉朋友分攤、代墊
     const isCur=M===TODAY.slice(0,7), isPast=M<TODAY.slice(0,7), dayNow=isCur?+TODAY.slice(8):(isPast?dim:0);
     $("monLabel").textContent=M.slice(0,4)===TODAY.slice(0,4)?Number(M.slice(5))+" 月":M.slice(0,4)+"/"+Number(M.slice(5)); $("monLabel").title=monLabel(M);
     $("spentLab").textContent=isCur?"本月已刷":monLabel(M)+" 共刷";
-    $("spent").textContent=fmt(spent); $("cnt").textContent=its.length+" 筆";
+    $("spent").textContent=fmt(spent); const ol=$("ownLine"); ol.hidden=spent-mine<0.5; ol.textContent=ol.hidden?"":"自己的消費 NT$ "+fmt(mine)+"（朋友分攤、代墊 "+fmt(spent-mine)+" 不算）"; $("cnt").textContent=its.length+" 筆";
     const usesC=D.cards.filter(c=>c.cap).map(capUse);
     const over=usesC.filter(u=>u.pct>=1).length, near=usesC.filter(u=>u.pct>=0.8&&u.pct<1).length;
     $("nearCap").textContent=!usesC.length?"未設上限":(over?over+" 超過":"")+(over&&near?"・":"")+(near?near+" 快到":"")+(!over&&!near?"都在額度內":"");
@@ -1042,7 +1046,7 @@ html.nfbadge #entry .actions,html.nfbadge #incEntry .incbtn{bottom:calc(70px + v
     $("incM").textContent=incM?"NT$ "+fmt(incM):"—";
     const B=D.budget, pill=$("statusPill");
     if(!B){ $("budgetBlock").hidden=true; pill.textContent=capMsg||"額度都還夠"; pill.className="pill "+(over?"bad":near?"warn":"ok"); return; }
-    $("budgetBlock").hidden=false; const pct=spent/B;
+    $("budgetBlock").hidden=false; const pct=mine/B;
     $("barFill").style.width=Math.min(100,pct*100)+"%"; $("barFill").classList.toggle("over",pct>1);
     $("barToday").style.left="calc("+(dayNow/dim*100)+"% - 1px)"; $("barToday").hidden=!isCur;
     $("barLeft").textContent="總預算 NT$ "+fmt(B)+"　已用 "+(pct*100).toFixed(0)+"%"; $("barRight").textContent=isCur?"白線＝今天":"";
@@ -1256,7 +1260,7 @@ html.nfbadge #entry .actions,html.nfbadge #incEntry .incbtn{bottom:calc(70px + v
     return Math.max(0, spend*(card.rBase||0)/100 + bonus);
   }
   function renderBreakdown(){
-    const box=$("brk"); box.textContent=""; const its=monthItems(), total=its.reduce((a,x)=>a+x.amount,0);
+    const box=$("brk"); box.textContent=""; const its=monthItems(), amtOf=brkMode==="cat"?ownAmt:(x=>x.amount), total=its.reduce((a,x)=>a+amtOf(x),0);   // 分類看自己的消費；卡片、銀行看實際刷卡
     const est={}; let estTot=0, estN=0, noRate=0;
     D.cards.forEach(c=>{ const v=rebateEst(c, its); if(v==null){ if(its.some(r=>r.cardId===c.id)) noRate++; return; } est[c.name]=v; estTot+=v; estN++; });
     if(its.length){ const sm=document.createElement("div"); sm.className="rbsum";
@@ -1266,8 +1270,8 @@ html.nfbadge #entry .actions,html.nfbadge #incEntry .incbtn{bottom:calc(70px + v
     $("brkCount").textContent=its.length?its.length+" 筆":"";
     if(!its.length){ const e=document.createElement("div"); e.className="empty"; e.textContent="這個月還沒有記錄。記下第一筆後，這裡會依卡片、銀行、分類分開統計。"; box.appendChild(e); return; }
     const g=new Map(); its.forEach(x=>{ const bank=bankOf(x); let key,label,bk; if(brkMode==="card"){key=x.cardName;label=x.cardName||"未指定";bk=bank;} else if(brkMode==="bank"){key=bank;label=bank;bk=bank;} else {key=x.category;label=x.category;bk=null;}
-      const cv = brkMode==="cat" ? x.amount : cardAmt(x);
-      if(cv>0 || brkMode==="cat"){ const o=g.get(key)||{label,bank:bk,v:0,n:0}; o.v+=cv; o.n++; g.set(key,o); }
+      const cv = brkMode==="cat" ? ownAmt(x) : cardAmt(x);
+      if(cv>0 || (brkMode==="cat" && !frAmt(x))){ const o=g.get(key)||{label,bank:bk,v:0,n:0}; o.v+=cv; o.n++; g.set(key,o); }
       if(brkMode!=="cat") payOf(x).forEach(p=>{ const pm=pmOf(p.m), k2="pm:"+pm.id+(p.n||""); const o=g.get(k2)||{label:payName(p),bank:null,pm:pm,v:0,n:0}; o.v+=p.a; o.n++; g.set(k2,o); }); });
     const max=Math.max(...[...g.values()].map(o=>o.v),1);
     [...g.values()].sort((a,b)=>b.v-a.v).forEach(o=>{
@@ -1280,6 +1284,8 @@ html.nfbadge #entry .actions,html.nfbadge #incEntry .incbtn{bottom:calc(70px + v
       if(rv!=null){ const rb=document.createElement("span"); rb.className="rb"; rb.textContent="・回饋 "+fmt(rv); sm.appendChild(rb); }
       const t=document.createElement("div"); t.className="t"; const i=document.createElement("i"); i.style.width=Math.max(2,o.v/max*100)+"%"; i.style.background=o.pm?PM_COL[o.pm.k]:o.bank?bankColor(o.bank):"var(--gold)"; t.appendChild(i);
       r.append(n,v,t); box.appendChild(r); });
+    const fr=brkMode==="cat"?its.reduce((a,x)=>a+frAmt(x),0):0;
+    if(fr>=0.5){ const p=document.createElement("p"); p.className="hint"; p.textContent="朋友分攤、代墊 NT$ "+fmt(fr)+" 沒有算進分類。"; box.appendChild(p); }
   }
   let lgMode="new"; try{ lgMode=localStorage.getItem("cf-lgmode")||"new"; }catch(e){}
   function renderLedger(){
@@ -1816,16 +1822,17 @@ html.nfbadge #entry .actions,html.nfbadge #incEntry .incbtn{bottom:calc(70px + v
     rs.sort((a,b)=>a.date.localeCompare(b.date)||a.ts-b.ts);
     if(!rs.length){ toast("這個範圍沒有記錄可以匯出。", true); return null; }
     const total = rs.reduce((s,r)=>s+r.amount,0);
-    const group = key => { const m=new Map(); rs.forEach(r=>{ const k=key(r); const o=m.get(k)||{v:0,n:0}; o.v+=r.amount; o.n++; m.set(k,o); }); return [...m.entries()].sort((a,b)=>b[1].v-a[1].v); };
-    const byCat=group(r=>r.category||"其他"), byCard=group(r=>r.cardName||"未指定"), byBank=group(r=>bankOf(r)), byMonth=group(r=>r.date.slice(0,7)).sort((a,b)=>a[0].localeCompare(b[0]));
+    const own = rs.reduce((s,r)=>s+ownAmt(r),0), split = total-own>=0.5;   // 有朋友分攤、代墊：分類、月份算自己的，卡片、銀行算實際刷卡
+    const group = (key,amt) => { const m=new Map(); rs.forEach(r=>{ if(amt && !amt(r) && frAmt(r)) return; const k=key(r); const o=m.get(k)||{v:0,n:0}; o.v+=amt?amt(r):r.amount; o.n++; m.set(k,o); }); return [...m.entries()].sort((a,b)=>b[1].v-a[1].v); };
+    const byCat=group(r=>r.category||"其他",ownAmt), byCard=group(r=>r.cardName||"未指定"), byBank=group(r=>bankOf(r)), byMonth=group(r=>r.date.slice(0,7),ownAmt).sort((a,b)=>a[0].localeCompare(b[0]));
     const cardBank = name => { const c=D.cards.find(k=>k.name===name); return c?c.bank:"其他"; };
     // --- 摘要 ---
     const S=[], merges=[], heights={};
     S.push([{v:"LIFELEDGER · 隨手記",s:"eyebrow"}]); S.push([{v:title,s:"title"}]); heights[1]=30;
     S.push([{v:"匯出時間 "+new Date().toLocaleString("zh-TW")+"　帳號 "+(USER||""),s:"sub"}]); S.push(null);
-    const kpi=[["總消費",total],["筆數",rs.length],["平均每筆",total/rs.length]];
+    const kpi=split ? [["自己的消費",own],["朋友分攤、代墊",total-own],["刷付總額",total],["筆數",rs.length]] : [["總消費",total],["筆數",rs.length],["平均每筆",total/rs.length]];
     if(opt.kind==="trip" && !flt.length){ const t=(D.trips||[]).find(x=>x.id===opt.trip), st=tripStats(t);
-      kpi.splice(0,3,["自家旅費（不含購物、代墊）",st.total],["每人平均（"+(t.people||"—")+" 人）",st.perPerson||0],["購物（不計入旅費）",st.shopTotal],["幫別人代墊",st.advTotal]);
+      kpi.splice(0,kpi.length,["自家旅費（不含購物、代墊）",st.total],["每人平均（"+(t.people||"—")+" 人）",st.perPerson||0],["購物（不計入旅費）",st.shopTotal],["幫別人代墊",st.advTotal]);
       if(t.budget) kpi.push(["旅行預算剩餘（預算 "+fmt(t.budget)+"）",t.budget-st.total]); }
     S.push(kpi.map(k=>({v:k[0],s:"kpil"}))); S.push(kpi.map(k=>({v:Math.round(k[1]),s:"kpi"}))); heights[5]=28; S.push(null);
     const table=(label,rows,withBank,den)=>{
@@ -1849,10 +1856,11 @@ html.nfbadge #entry .actions,html.nfbadge #incEntry .incbtn{bottom:calc(70px + v
       if(inc.has("card")) table("依信用卡（全部刷卡，含購物與代墊）",byCard,"card");
       if(inc.has("bank")) table("依銀行（全部刷卡）",byBank,"bank");
     } else {
-      if(inc.has("cat")) table("依分類",byCat);
-      if(inc.has("card")) table("依信用卡",byCard,"card");
-      if(inc.has("bank")) table("依銀行",byBank,"bank");
-      if(inc.has("month") && byMonth.length>1) table("依月份",byMonth);
+      const mt=split?"（自己的消費）":"", ct=split?"（刷付總額）":"";
+      if(inc.has("cat")) table("依分類"+mt,byCat,null,own);
+      if(inc.has("card")) table("依信用卡"+ct,byCard,"card");
+      if(inc.has("bank")) table("依銀行"+ct,byBank,"bank");
+      if(inc.has("month") && byMonth.length>1) table("依月份"+mt,byMonth,null,own);
     }
     // --- 明細 ---
     const L=[[ "日期","金額 (TWD)","原幣金額","幣別","信用卡","銀行","分類","備註","旅行","代墊／朋友","刷卡金額","點數／禮券／悠遊卡" ].map(v=>({v,s:"h"}))];
@@ -2344,7 +2352,7 @@ html.nfbadge #entry .actions,html.nfbadge #incEntry .incbtn{bottom:calc(70px + v
     const its=monthItems(), total=its.reduce((a,x)=>a+x.amount,0), used=its.filter(x=>payOf(x).length);
     const rbTot=its.reduce((a,x)=>a+rbkAmt(x),0);
     $("rbkSub").textContent=monLabel(M); $("rbkTot").textContent="NT$ "+fmt1(rbTot);
-    $("rbkShare").textContent=rbTot?"佔本月消費 "+(total?rbTot/total*100:0).toFixed(1)+"%・共 "+used.filter(x=>rbkAmt(x)>0).length+" 筆用到":"這個月還沒有用點數或禮券折抵。記帳時在「消費方式」下面按「＋ 拆付」。";
+    $("rbkShare").textContent=rbTot?"佔本月刷付總額 "+(total?rbTot/total*100:0).toFixed(1)+"%・共 "+used.filter(x=>rbkAmt(x)>0).length+" 筆用到":"這個月還沒有用點數或禮券折抵。記帳時在「消費方式」下面按「＋ 拆付」。";
     const by=new Map(); its.forEach(x=>payOf(x).forEach(p=>{ const pm=pmOf(p.m); if(pm.k==="ez") return; const bk=pm.id+(p.n||""); const o=by.get(bk)||{pm,name:payName(p),v:0,n:0}; o.v+=p.a; o.n++; by.set(bk,o); }));
     const mx=Math.max(1,...[...by.values()].map(o=>o.v)), rows=$("rbkRows"); rows.textContent="";
     [...by.values()].sort((a,b)=>b.v-a.v).forEach(o=>{ const r=document.createElement("div"); r.className="rbkr";
@@ -2371,7 +2379,7 @@ html.nfbadge #entry .actions,html.nfbadge #incEntry .incbtn{bottom:calc(70px + v
     eb.append(sum,p);
     const pl=$("pmList"); pl.textContent="";
     pmList().forEach(x=>{ const c=document.createElement("span"); c.className="pmchip"; c.append(x.n+" "); const sm=document.createElement("small"); sm.textContent=PM_KIND[x.k]; c.appendChild(sm);
-      const del=document.createElement("button"); del.type="button"; del.textContent="×"; del.title="刪除"; del.addEventListener("click",()=>{ const nx=pmList().filter(k=>k.id!==x.id); act(d=>{ d.payMethods=nx.map(k=>({id:k.id,n:k.n,k:k.k})); },"已刪除「"+x.n+"」"); });
+      const del=document.createElement("button"); del.type="button"; del.textContent="×"; del.title="刪除"; del.addEventListener("click",()=>{ const nx=pmList().filter(k=>k.id!==x.id); act(d=>{ d.payMethods=nx.map(k=>({id:k.id,n:k.n,k:k.k})); if(PM_NEW.includes(x.id)) d.payDel=[...new Set([...(d.payDel||[]),x.id])]; },"已刪除「"+x.n+"」"); });
       c.appendChild(del); pl.appendChild(c); });
   }
   $("payAdd").addEventListener("click",()=>{ const used=PAYS.map(p=>p.m); const nx=pmList().find(x=>!used.includes(x.id))||pmList()[0]; if(!nx) return; PAYS.push({m:nx.id,a:""}); renderPay(); const a=$("payA"+(PAYS.length-1)); if(a) a.focus(); });
